@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard PRO Material POP</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<style>
+body { font-family: Arial; margin: 20px; background:#f4f6f9; color:#0f172a; }
+h1 { text-align:center; }
+.container { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+.card { background:white; padding:20px; border-radius:14px; box-shadow:0 3px 8px rgba(0,0,0,0.1); }
+table { width:100%; border-collapse:collapse; font-size:12px; }
+th, td { padding:6px; text-align:center; border-bottom:1px solid #ddd; }
+th { background:#34495e; color:white; }
+.low { background:#ffcccc; }
+.mid { background:#fff3cd; }
+.high { background:#d4edda; }
+.kpi { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:20px; }
+.kpi-card { border-radius:16px; padding:18px; border:1px solid; position:relative; overflow:hidden; min-height:112px; box-shadow:0 3px 8px rgba(0,0,0,0.06); }
+.kpi-card::after { content:""; position:absolute; width:120px; height:120px; border-radius:50%; right:-45px; top:-45px; opacity:.18; }
+.kpi-total { background:#eff6ff; border-color:#bfdbfe; }
+.kpi-total::after { background:#2563eb; }
+.kpi-entregados { background:#ecfdf5; border-color:#bbf7d0; }
+.kpi-entregados::after { background:#22c55e; }
+.kpi-avance { background:#fff7ed; border-color:#fed7aa; }
+.kpi-avance::after { background:#f97316; }
+.kpi-label { font-size:11px; letter-spacing:.08em; color:#64748b; font-weight:800; text-transform:uppercase; margin-bottom:10px; }
+.kpi-value { font-size:28px; font-weight:900; color:#0f172a; margin-bottom:6px; }
+.kpi-detail { color:#475569; font-size:13px; line-height:1.45; }
+.kpi-progress-bg { background:#e2e8f0; height:8px; border-radius:999px; margin-top:12px; overflow:hidden; }
+.kpi-progress { height:100%; border-radius:999px; background:#22c55e; transition:width .25s ease; }
+.filtros { display:flex; gap:20px; margin-bottom:20px; justify-content:center; align-items:center; flex-wrap:wrap; }
+select, input { padding:8px; border-radius:8px; border:1px solid #cbd5e1; background:white; }
+.segmento { margin-bottom:12px; }
+.segmento-head { display:flex; justify-content:space-between; gap:12px; font-weight:bold; font-size:13px; }
+.segmento-bar-bg { background:#e8eef5; border-radius:999px; height:10px; margin-top:6px; overflow:hidden; }
+.segmento-bar { background:#22c55e; height:100%; border-radius:999px; transition:width .25s ease; }
+.nota { font-size:12px; color:#64748b; text-align:center; margin-top:-10px; margin-bottom:16px; }
+.ruta-performance { margin-bottom:20px; }
+.ruta-performance-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.ruta-box { border-radius:16px; padding:16px; border:1px solid; position:relative; overflow:hidden; }
+.ruta-box::after { content:""; position:absolute; width:120px; height:120px; border-radius:50%; right:-45px; top:-45px; opacity:.18; }
+.ruta-best { background:#ecfdf5; border-color:#bbf7d0; }
+.ruta-best::after { background:#22c55e; }
+.ruta-worst { background:#fff1f2; border-color:#fecdd3; }
+.ruta-worst::after { background:#ef4444; }
+.ruta-label { font-size:11px; letter-spacing:.08em; color:#64748b; font-weight:800; text-transform:uppercase; margin-bottom:8px; }
+.ruta-main { display:flex; align-items:baseline; gap:10px; margin-bottom:8px; }
+.ruta-code { font-size:24px; font-weight:900; color:#0f172a; }
+.ruta-pct { font-size:14px; font-weight:900; color:#2563eb; }
+.ruta-meta { color:#475569; font-size:13px; line-height:1.55; }
+.ruta-progress-bg { background:#e2e8f0; height:8px; border-radius:999px; margin-top:12px; overflow:hidden; }
+.ruta-progress { height:100%; border-radius:999px; }
+.ruta-best .ruta-progress { background:#22c55e; }
+.ruta-worst .ruta-progress { background:#ef4444; }
+.ruta-scroll {
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+.dia-grid { display:grid; grid-template-columns:1fr; gap:12px; }
+.dia-row { display:grid; grid-template-columns:120px 1fr 110px; gap:12px; align-items:center; font-size:13px; }
+.dia-ruta { font-weight:900; color:#0f172a; }
+.dia-meta { color:#475569; font-size:12px; }
+.dia-bar-bg { background:#e8eef5; border-radius:999px; height:10px; overflow:hidden; }
+.dia-bar { background:#2563eb; height:100%; border-radius:999px; transition:width .25s ease; }
+.ruta-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.ruta-scroll::-webkit-scrollbar-thumb {
+  background:#cbd5e1;
+  border-radius:10px;
+}
+
+@media (max-width: 800px){ .container, .ruta-performance-grid, .kpi { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<h1>Dashboard Ejecutivo Material POP</h1>
+<p class="nota">Para que Segmentos se recalcule por Ruta y Oficina con precisión, carga el Excel actualizado.</p>
+
+<div class="filtros">
+<input type="file" id="excelInput" accept=".xlsx,.xls" />
+<select id="filtroRuta"><option value="Todos">Todas las Rutas</option></select>
+<select id="filtroOficina"><option value="Todos">Todas las REGIONAL</option></select>
+<select id="filtroDia"><option value="Todos">Todos los días</option><option value="LUNES">Lunes</option><option value="MARTES">Martes</option><option value="MIERCOLES">Miércoles</option><option value="JUEVES">Jueves</option><option value="VIERNES">Viernes</option><option value="SABADO">Sábado</option><option value="DOMINGO">Domingo</option></select>
+<label style="font-size:12px; color:#475569; font-weight:bold;">Umbral crítico: <span id="umbralLabel">70%</span></label>
+<input type="range" id="umbralCritico" min="40" max="90" value="70" step="5" />
+</div>
+
+<div class="kpi">
+<div class="kpi-card kpi-total">
+  <div class="kpi-label">Total clientes</div>
+  <div class="kpi-value" id="kpiTotal"></div>
+  <div class="kpi-detail" id="kpiTotalDetalle">Base total del filtro</div>
+</div>
+<div class="kpi-card kpi-entregados">
+  <div class="kpi-label">Entregados</div>
+  <div class="kpi-value" id="kpiEntregados"></div>
+  <div class="kpi-detail" id="kpiEntregadosDetalle">Clientes ejecutados</div>
+</div>
+<div class="kpi-card kpi-avance">
+  <div class="kpi-label">% avance</div>
+  <div class="kpi-value" id="kpiPct"></div>
+  <div class="kpi-detail" id="kpiPctDetalle">Efectividad del filtro</div>
+  <div class="kpi-progress-bg"><div class="kpi-progress" id="kpiPctBar"></div></div>
+</div>
+</div>
+
+<div class="card ruta-performance">
+<h3>EFECTIVIDAD RUTA</h3>
+<div id="mejorPeorRuta" class="ruta-performance-grid"></div>
+</div>
+
+<div class="container">
+<div class="card">
+<h3>REGIONAL</h3>
+<table id="tablaOficina"></table>
+<canvas id="graficoOficina"></canvas>
+</div>
+
+<div class="card">
+<h3>Rutas</h3>
+<div class="ruta-scroll">
+<table id="tablaRuta"></table>
+<canvas id="graficoRuta"></canvas>
+</div>
+</div>
+</div>
+
+<div class="card" style="margin-top:20px;">
+<h3>Rutas críticas por criticidad</h3>
+<table id="tablaRutaMenorPendiente"></table>
+</div>
+</div>
+
+<div class="card" style="margin-top:20px;">
+<h3>Tipo</h3>
+<div id="segmentos"></div>
+</div>
+
+<div class="card" style="margin-top:20px;">
+<h3>Cumplimiento por día de visita</h3>
+<div id="cumplimientoDia" class="dia-grid"></div>
+</div>
+
+<script>
+let detalleClientes = [];
+let detalleAvance = [];
+let oficinas = [
+{nombre:"Ambato", total:1161, entregados:365, faltante:796, porcentaje:31.4},
+{nombre:"Cuenca", total:954, entregados:539, faltante:415, porcentaje:56.5},
+{nombre:"Quito", total:2290, entregados:800, faltante:1490, porcentaje:34.9},
+{nombre:"Santo Domingo", total:505, entregados:261, faltante:244, porcentaje:51.7},
+{nombre:"Guayaquil", total:1505, entregados:719, faltante:786, porcentaje:47.8},
+{nombre:"Manta", total:467, entregados:322, faltante:145, porcentaje:69.0}
+];
+
+let rutas = [
+{nombre:"EAB", oficina:"Ambato", total:385, entregados:144, faltante:241, porcentaje:37.4},
+{nombre:"EAC", oficina:"Ambato", total:185, entregados:26, faltante:159, porcentaje:14.1},
+{nombre:"EAD", oficina:"Ambato", total:148, entregados:0, faltante:148, porcentaje:0.0},
+{nombre:"EAE", oficina:"Ambato", total:405, entregados:160, faltante:245, porcentaje:39.5},
+{nombre:"EAF", oficina:"Ambato", total:38, entregados:35, faltante:3, porcentaje:92.1},
+{nombre:"ECA", oficina:"Cuenca", total:347, entregados:191, faltante:156, porcentaje:55.0},
+{nombre:"ECC", oficina:"Cuenca", total:297, entregados:173, faltante:124, porcentaje:58.2},
+{nombre:"ECE", oficina:"Cuenca", total:310, entregados:175, faltante:135, porcentaje:56.5},
+{nombre:"EGB", oficina:"Guayaquil", total:389, entregados:207, faltante:182, porcentaje:53.2},
+{nombre:"EGC", oficina:"Guayaquil", total:209, entregados:106, faltante:103, porcentaje:50.7},
+{nombre:"EGD", oficina:"Guayaquil", total:210, entregados:136, faltante:74, porcentaje:64.8},
+{nombre:"EGE", oficina:"Guayaquil", total:47, entregados:39, faltante:8, porcentaje:83.0},
+{nombre:"EGF", oficina:"Guayaquil", total:166, entregados:0, faltante:166, porcentaje:0.0},
+{nombre:"EGG", oficina:"Guayaquil", total:323, entregados:135, faltante:188, porcentaje:41.8},
+{nombre:"EGH", oficina:"Guayaquil", total:161, entregados:96, faltante:65, porcentaje:59.6},
+{nombre:"EMA", oficina:"Manta", total:163, entregados:109, faltante:54, porcentaje:66.9},
+{nombre:"EMB", oficina:"Manta", total:149, entregados:116, faltante:33, porcentaje:77.9},
+{nombre:"EMC", oficina:"Manta", total:155, entregados:97, faltante:58, porcentaje:62.6},
+{nombre:"EQ1", oficina:"Quito", total:519, entregados:130, faltante:389, porcentaje:25.0},
+{nombre:"EQ2", oficina:"Quito", total:525, entregados:196, faltante:329, porcentaje:37.3},
+{nombre:"EQ5", oficina:"Quito", total:538, entregados:187, faltante:351, porcentaje:34.8},
+{nombre:"EQ6", oficina:"Quito", total:51, entregados:35, faltante:16, porcentaje:68.6},
+{nombre:"EQ9", oficina:"Quito", total:498, entregados:169, faltante:329, porcentaje:33.9},
+{nombre:"EQA", oficina:"Quito", total:159, entregados:83, faltante:76, porcentaje:52.2},
+{nombre:"ESA", oficina:"Santo Domingo", total:210, entregados:84, faltante:126, porcentaje:40.0},
+{nombre:"ESB", oficina:"Santo Domingo", total:153, entregados:92, faltante:61, porcentaje:60.1},
+{nombre:"ESC", oficina:"Santo Domingo", total:142, entregados:85, faltante:57, porcentaje:59.9}
+];
+
+const tiposGlobal = [
+{nombre:"Top", total:355, entregados:255},
+{nombre:"Oro", total:2614, entregados:1882},
+{nombre:"Plata", total:3861, entregados:1326}
+];
+
+let chartOficina, chartRuta;
+
+function normalizar(valor){ return String(valor ?? "").trim(); }
+function normalizarMayus(valor){
+ return normalizar(valor).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+function pct(entregados, total){ return total ? Number((entregados / total * 100).toFixed(1)) : 0; }
+function estilo(p){ if(p < 40) return "low"; if(p < 70) return "mid"; return "high"; }
+
+function encontrarColumna(headers, palabras){
+ return headers.find(h => palabras.some(p => normalizarMayus(h).includes(p))) || null;
+}
+
+function normalizarDia(valor){
+ const v = normalizarMayus(valor).replaceAll('.', '').trim();
+ if(v.includes('LUN')) return 'LUNES';
+ if(v.includes('MAR')) return 'MARTES';
+ if(v.includes('MIE')) return 'MIERCOLES';
+ if(v.includes('JUE')) return 'JUEVES';
+ if(v.includes('VIE')) return 'VIERNES';
+ if(v.includes('SAB')) return 'SABADO';
+ if(v.includes('DOM')) return 'DOMINGO';
+ return v;
+}
+
+function fechaDesdeExcel(valor){
+ if(valor instanceof Date && !isNaN(valor)) return valor;
+ if(typeof valor === 'number'){
+   const utcDays = Math.floor(valor - 25569);
+   const dateInfo = new Date(utcDays * 86400 * 1000);
+   const fraction = valor - Math.floor(valor);
+   dateInfo.setSeconds(dateInfo.getSeconds() + Math.round(86400 * fraction));
+   return dateInfo;
+ }
+ const texto = normalizar(valor);
+ if(!texto) return null;
+ const limpio = texto.replaceAll('-', '/');
+ const partesFecha = limpio.split(' ')[0].split('/');
+ if(partesFecha.length === 3){
+   const d = Number(partesFecha[0]);
+   const m = Number(partesFecha[1]) - 1;
+   let y = Number(partesFecha[2]);
+   if(y < 100) y += 2000;
+   const partesHora = (limpio.split(' ')[1] || '0:0:0').split(':');
+   return new Date(y, m, d, Number(partesHora[0] || 0), Number(partesHora[1] || 0), Number(partesHora[2] || 0));
+ }
+ const parsed = new Date(texto);
+ return isNaN(parsed) ? null : parsed;
+}
+
+function diaSemanaFecha(fecha){
+ if(!fecha) return '';
+ const dias = ['DOMINGO','LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO'];
+ return dias[fecha.getDay()];
+}
+
+function resumenPorCampo(data, campo){
+ const mapa = new Map();
+ data.forEach(d => {
+   const key = d[campo] || "Sin dato";
+   if(!mapa.has(key)) mapa.set(key, {nombre:key, total:0, entregados:0});
+   const item = mapa.get(key);
+   item.total += 1;
+   item.entregados += d.entregado ? 1 : 0;
+ });
+ return [...mapa.values()].map(d => ({...d, faltante:d.total-d.entregados, porcentaje:pct(d.entregados,d.total)}));
+}
+
+function renderTabla(id, data, limit = null){
+ if(limit) data = data.slice(0, limit);
+ let html = "<tr><th>Nombre</th><th>Total</th><th>Entregados</th><th>Faltante</th><th>%</th></tr>";
+ data.forEach(d=>{
+   html += `<tr class="${estilo(d.porcentaje)}"><td>${d.nombre}</td><td>${d.total}</td><td>${d.entregados}</td><td>${d.faltante}</td><td>${d.porcentaje}%</td></tr>`;
+ });
+ document.getElementById(id).innerHTML = html;
+}
+
+function renderTablaMenorPendiente(data){
+ const umbral = Number(document.getElementById("umbralCritico")?.value || 70);
+ document.getElementById("umbralLabel").innerText = umbral + "%";
+
+ const filtradas = data
+   .filter(r => r.porcentaje < umbral)
+   .map(r => {
+     const pendienteRate = r.total ? r.faltante / r.total : 0;
+     const bajoTotalScore = r.total ? (1 / Math.sqrt(r.total)) * 100 : 0;
+     const scoreCriticidad = Number(((pendienteRate * 70) + bajoTotalScore).toFixed(1));
+     return {...r, scoreCriticidad};
+   });
+
+ const ordenadas = [...filtradas].sort((a,b)=>
+   b.scoreCriticidad - a.scoreCriticidad ||
+   b.faltante - a.faltante ||
+   a.total - b.total
+ );
+
+ let html = "<tr><th>Ruta</th><th>Total</th><th>Entregados</th><th>Faltante</th><th>%</th><th>Criticidad</th></tr>";
+
+ if(!ordenadas.length){
+   html += `<tr><td colspan="6">No hay rutas críticas bajo el umbral seleccionado.</td></tr>`;
+ } else {
+   ordenadas.slice(0,10).forEach(d=>{
+     html += `<tr class="${estilo(d.porcentaje)}"><td>${d.nombre}</td><td>${d.total}</td><td>${d.entregados}</td><td>${d.faltante}</td><td>${d.porcentaje}%</td><td><strong>${d.scoreCriticidad}</strong></td></tr>`;
+   });
+ }
+
+ document.getElementById("tablaRutaMenorPendiente").innerHTML = html;
+}
+
+function renderGrafico(canvasId, data, chartRef){
+ if(chartRef) chartRef.destroy();
+ return new Chart(document.getElementById(canvasId), {
+   type: 'bar',
+   data: { labels: data.map(d=>d.nombre), datasets: [{ data: data.map(d=>d.porcentaje) }] },
+   options: { responsive:true, plugins:{ legend:{display:false}} }
+ });
+}
+
+function calcularSegmentos(dataFiltrada){
+ if(detalleClientes.length === 0){
+   return tiposGlobal.map(t => ({...t, faltante:t.total-t.entregados, porcentaje:pct(t.entregados,t.total)}));
+ }
+
+ const orden = ["TOP", "ORO", "PLATA"];
+ return orden.map(tipo => {
+   const rows = dataFiltrada.filter(d => normalizarMayus(d.tipo) === tipo);
+   const total = rows.length;
+   const entregados = rows.filter(d => d.entregado).length;
+   return {
+     nombre: tipo === "TOP" ? "Top" : tipo.charAt(0) + tipo.slice(1).toLowerCase(),
+     total,
+     entregados,
+     faltante: total - entregados,
+     porcentaje: pct(entregados,total)
+   };
+ });
+}
+
+function renderMejorPeorRuta(dataRuta){
+ const cont = document.getElementById("mejorPeorRuta");
+ if(!dataRuta.length){
+   cont.innerHTML = `<div class="ruta-box ruta-worst" style="grid-column:1 / -1;"><div class="ruta-label">Sin datos</div><div class="ruta-meta">No hay rutas para el filtro seleccionado.</div></div>`;
+   return;
+ }
+
+ const ordenadas = [...dataRuta].sort((a,b) => b.porcentaje - a.porcentaje || b.entregados - a.entregados);
+ const mejor = ordenadas[0];
+ const peor = [...dataRuta].sort((a,b) => a.porcentaje - b.porcentaje || a.entregados - b.entregados)[0];
+
+ const card = (item, tipo) => {
+   const clase = tipo === "best" ? "ruta-best" : "ruta-worst";
+   const titulo = tipo === "best" ? "Mejor ruta" : "Ruta crítica";
+   const barra = Math.max(0, Math.min(100, item.porcentaje));
+   return `
+     <div class="ruta-box ${clase}">
+       <div class="ruta-label">${titulo}</div>
+       <div class="ruta-main">
+         <span class="ruta-code">${item.nombre}</span>
+         <span class="ruta-pct">${item.porcentaje}%</span>
+       </div>
+       <div class="ruta-meta">
+         <strong>${item.oficina || "Sin REGIONAL"}</strong><br>
+         ${item.entregados.toLocaleString('es-EC')} ejecutados de ${item.total.toLocaleString('es-EC')} clientes<br>
+         Pendiente: ${(item.total - item.entregados).toLocaleString('es-EC')}
+       </div>
+       <div class="ruta-progress-bg"><div class="ruta-progress" style="width:${barra}%;"></div></div>
+     </div>`;
+ };
+
+ cont.innerHTML = card(mejor, "best") + card(peor, "worst");
+}
+
+function renderSegmentos(dataFiltrada){
+ const cont = document.getElementById("segmentos");
+ const data = calcularSegmentos(dataFiltrada);
+ let html = "";
+
+ data.forEach(d=>{
+   html += `
+   <div class="segmento">
+     <div class="segmento-head">
+       <span>${d.nombre.toUpperCase()} · pendiente ${d.faltante.toLocaleString('es-EC')}</span>
+       <span>${d.porcentaje}% · ${d.entregados.toLocaleString('es-EC')}/${d.total.toLocaleString('es-EC')}</span>
+     </div>
+     <div class="segmento-bar-bg"><div class="segmento-bar" style="width:${d.porcentaje}%;"></div></div>
+   </div>`;
+ });
+
+ cont.innerHTML = html;
+}
+
+function renderCumplimientoDia(rutaSel, ofiSel, diaSel){
+ const cont = document.getElementById("cumplimientoDia");
+ if(!detalleClientes.length){
+   cont.innerHTML = `<div class="dia-meta">Carga el Excel para calcular R.Dia vs Fecha y Hora.</div>`;
+   return;
+ }
+
+ const clientesBase = detalleClientes.filter(d =>
+   (rutaSel === "Todos" || d.ruta === rutaSel) &&
+   (ofiSel === "Todos" || d.oficina === ofiSel) &&
+   (diaSel === "Todos" || d.diaVisita === diaSel)
+ );
+
+ const basePorRuta = new Map();
+ clientesBase.forEach(d => {
+   if(!basePorRuta.has(d.ruta)) {
+     basePorRuta.set(d.ruta, {
+       ruta:d.ruta,
+       oficina:d.oficina,
+       debe:0,
+       entregadosSet:new Set(),
+       entregadosValidacion:0
+     });
+   }
+
+   const item = basePorRuta.get(d.ruta);
+   item.debe += 1;
+   if(d.entregado) item.entregadosValidacion += 1;
+ });
+
+ const clientesValidos = new Map();
+ clientesBase.forEach(d => { if(d.cliente) clientesValidos.set(d.cliente, d); });
+
+ // Intento principal: cruzar AVANCE ENCUESTA por cliente y día real de Fecha y Hora.
+ detalleAvance.forEach(a => {
+   if(diaSel !== "Todos" && a.diaEntrega !== diaSel) return;
+
+   const baseMatch = a.cliente ? clientesValidos.get(a.cliente) : null;
+   let ruta = baseMatch ? baseMatch.ruta : a.ruta;
+
+   if(!ruta || !basePorRuta.has(ruta)) return;
+   if(rutaSel !== "Todos" && ruta !== rutaSel) return;
+   if(ofiSel !== "Todos" && basePorRuta.get(ruta).oficina !== ofiSel) return;
+
+   const idEntrega = baseMatch?.cliente || a.cliente || `${ruta}-${a.fechaEntrega?.getTime() || Math.random()}`;
+   basePorRuta.get(ruta).entregadosSet.add(idEntrega);
+ });
+
+ const data = [...basePorRuta.values()].map(r => {
+   // Si AVANCE no cruza por cliente/ruta, usamos VALIDACION como respaldo para evitar 0 falsos.
+   const entregadosAvance = r.entregadosSet.size;
+   const entregados = entregadosAvance > 0 ? entregadosAvance : r.entregadosValidacion;
+
+   return {
+     ruta: r.ruta,
+     oficina: r.oficina,
+     debe: r.debe,
+     entregados,
+     porcentaje: pct(entregados, r.debe),
+     fuente: entregadosAvance > 0 ? "Fecha y Hora" : "Validación"
+   };
+ }).sort((a,b)=> b.porcentaje - a.porcentaje || b.entregados - a.entregados);
+
+ if(!data.length){
+   cont.innerHTML = `<div class="dia-meta">No hay clientes programados para el filtro seleccionado.</div>`;
+   return;
+ }
+
+ cont.innerHTML = data.map(d => `
+   <div class="dia-row">
+     <div>
+       <div class="dia-ruta">${d.ruta}</div>
+       <div class="dia-meta">${d.oficina} · ${d.fuente}</div>
+     </div>
+     <div class="dia-bar-bg"><div class="dia-bar" style="width:${Math.min(100,d.porcentaje)}%;"></div></div>
+     <div class="dia-meta"><strong>${d.porcentaje}%</strong><br>${d.entregados}/${d.debe}</div>
+   </div>
+ `).join('');
+}
+
+function calcularKPI(data){
+ let total = data.reduce((a,b)=>a+b.total,0);
+ let entregados = data.reduce((a,b)=>a+b.entregados,0);
+ let faltantes = total - entregados;
+ let avance = pct(entregados,total);
+ document.getElementById("kpiTotal").innerText = total.toLocaleString('es-EC');
+ document.getElementById("kpiEntregados").innerText = entregados.toLocaleString('es-EC');
+ document.getElementById("kpiPct").innerText = avance + "%";
+ document.getElementById("kpiTotalDetalle").innerText = `${faltantes.toLocaleString('es-EC')} clientes pendientes`;
+ document.getElementById("kpiEntregadosDetalle").innerText = `${entregados.toLocaleString('es-EC')} ejecutados de ${total.toLocaleString('es-EC')}`;
+ document.getElementById("kpiPctDetalle").innerText = `Pendiente: ${(100 - avance).toFixed(1)}%`;
+ document.getElementById("kpiPctBar").style.width = Math.max(0, Math.min(100, avance)) + "%";
+}
+
+function cargarRutasFiltro(){
+ let select = document.getElementById("filtroRuta");
+ const actual = select.value;
+ select.innerHTML = '<option value="Todos">Todas las Rutas</option>';
+ rutas.map(r=>r.nombre).sort().forEach(nombre => select.innerHTML += `<option value="${nombre}">${nombre}</option>`);
+ if([...select.options].some(o=>o.value === actual)) select.value = actual;
+}
+
+function cargarREGIONALFiltro(){
+ let select = document.getElementById("filtroOficina");
+ const actual = select.value;
+ select.innerHTML = '<option value="Todos">Todas las REGIONAL</option>';
+ oficinas.map(o=>o.nombre).sort().forEach(nombre => select.innerHTML += `<option value="${nombre}">${nombre}</option>`);
+ if([...select.options].some(o=>o.value === actual)) select.value = actual;
+}
+
+function getDetalleFiltrado(rutaSel, ofiSel){
+ return detalleClientes.filter(d =>
+   (rutaSel === "Todos" || d.ruta === rutaSel) &&
+   (ofiSel === "Todos" || d.oficina === ofiSel)
+ );
+}
+
+function aplicarFiltros(){
+ let rutaSel = document.getElementById("filtroRuta").value;
+ let ofiSel = document.getElementById("filtroOficina").value;
+
+ let dataRuta = rutas
+   .filter(r => (rutaSel === "Todos" || r.nombre === rutaSel) && (ofiSel === "Todos" || r.oficina === ofiSel))
+   .sort((a,b)=> b.porcentaje - a.porcentaje);
+ let oficinasPermitidas = new Set(dataRuta.map(r => r.oficina));
+ let dataOfi = oficinas.filter(o => (ofiSel === "Todos" || o.nombre === ofiSel) && (rutaSel === "Todos" || oficinasPermitidas.has(o.nombre)));
+ let diaSel = document.getElementById("filtroDia").value;
+ const detalleFiltrado = detalleClientes.length ? getDetalleFiltrado(rutaSel, ofiSel) : [];
+
+ renderTabla("tablaOficina", dataOfi);
+ renderTabla("tablaRuta", dataRuta);
+ renderTablaMenorPendiente(dataRuta);
+ renderMejorPeorRuta(dataRuta);
+ chartOficina = renderGrafico("graficoOficina", dataOfi, chartOficina);
+ chartRuta = renderGrafico("graficoRuta", dataRuta, chartRuta);
+ calcularKPI(dataOfi);
+ renderSegmentos(detalleFiltrado);
+ renderCumplimientoDia(rutaSel, ofiSel, diaSel);
+}
+
+function procesarExcel(file){
+ const reader = new FileReader();
+ reader.onload = e => {
+   const workbook = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+   const sheetName = workbook.SheetNames.find(n => normalizarMayus(n).includes("BASE") && normalizarMayus(n).includes("CLIENT")) || workbook.SheetNames[0];
+   const avanceSheetName = workbook.SheetNames.find(n => normalizarMayus(n).includes("AVANCE") && normalizarMayus(n).includes("ENCUESTA"));
+   const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {defval:""});
+   const headers = Object.keys(rows[0] || {});
+   const colOficina = encontrarColumna(headers, ["OFIC"]);
+   const colRuta = encontrarColumna(headers, ["RUTA"]);
+   const colTipo = encontrarColumna(headers, ["TIPO"]);
+   const colValidacion = encontrarColumna(headers, ["VALID"]);
+   const colDiaVisita = encontrarColumna(headers, ["R.DIA", "R DIA", "RDIA", "DIA"]);
+   const colCliente = encontrarColumna(headers, ["VALOR", "CLIENTE", "CODIGO", "COD", "ID"]);
+
+   if(!colOficina || !colRuta || !colTipo || !colValidacion || !colDiaVisita){
+     alert("No encontré columnas OFICINA, RUTA, TIPO, VALIDACION y R.Dia en la hoja BASE CLIENTES.");
+     return;
+   }
+
+   detalleClientes = rows.map((r, idx) => ({
+     cliente: colCliente ? normalizarMayus(r[colCliente]) : `ROW_${idx}`,
+     oficina: normalizar(r[colOficina]),
+     ruta: normalizar(r[colRuta]),
+     tipo: normalizar(r[colTipo]),
+     diaVisita: normalizarDia(r[colDiaVisita]),
+     entregado: normalizarMayus(r[colValidacion]) === "SI"
+   })).filter(r => r.oficina && r.ruta);
+
+   detalleAvance = [];
+   if(avanceSheetName){
+     const avanceRows = XLSX.utils.sheet_to_json(workbook.Sheets[avanceSheetName], {defval:""});
+     const avanceHeaders = Object.keys(avanceRows[0] || {});
+     const colFechaAvance = encontrarColumna(avanceHeaders, ["FECHA", "HORA"]);
+     const colRutaAvance = encontrarColumna(avanceHeaders, ["RUTA"]);
+     const colClienteAvance = encontrarColumna(avanceHeaders, ["VALOR", "CLIENTE", "CODIGO", "COD", "ID"]);
+
+     detalleAvance = avanceRows.map((r, idx) => {
+       const fechaEntrega = colFechaAvance ? fechaDesdeExcel(r[colFechaAvance]) : null;
+       return {
+         cliente: colClienteAvance ? normalizarMayus(r[colClienteAvance]) : `AV_${idx}`,
+         ruta: colRutaAvance ? normalizar(r[colRutaAvance]) : "",
+         fechaEntrega,
+         diaEntrega: diaSemanaFecha(fechaEntrega)
+       };
+     }).filter(r => r.fechaEntrega);
+   }
+
+   oficinas = resumenPorCampo(detalleClientes, "oficina").sort((a,b)=>a.nombre.localeCompare(b.nombre));
+   rutas = resumenPorCampo(detalleClientes, "ruta").map(r => {
+     const match = detalleClientes.find(d => d.ruta === r.nombre);
+     return {...r, oficina: match ? match.oficina : "Sin oficina"};
+   }).sort((a,b)=>a.nombre.localeCompare(b.nombre));
+
+   cargarRutasFiltro();
+   cargarREGIONALFiltro();
+   aplicarFiltros();
+ };
+ reader.readAsArrayBuffer(file);
+}
+
+function ejecutarTests(){
+ const sample = [
+   {oficina:"Quito", ruta:"EQ1", tipo:"TOP", entregado:true},
+   {oficina:"Quito", ruta:"EQ1", tipo:"TOP", entregado:false},
+   {oficina:"Quito", ruta:"EQ1", tipo:"ORO", entregado:true},
+   {oficina:"Manta", ruta:"EMA", tipo:"PLATA", entregado:false}
+ ];
+ const prev = detalleClientes;
+ detalleClientes = sample;
+ const result = calcularSegmentos(sample);
+ console.assert(result[0].total === 2 && result[0].entregados === 1 && result[0].porcentaje === 50, "Test TOP falló");
+ console.assert(result[1].total === 1 && result[1].entregados === 1 && result[1].porcentaje === 100, "Test ORO falló");
+ console.assert(result[2].total === 1 && result[2].entregados === 0 && result[2].porcentaje === 0, "Test PLATA falló");
+ detalleClientes = prev;
+}
+
+document.getElementById("excelInput").addEventListener("change", e => { if(e.target.files[0]) procesarExcel(e.target.files[0]); });
+document.getElementById("filtroRuta").addEventListener("change", aplicarFiltros);
+document.getElementById("filtroOficina").addEventListener("change", aplicarFiltros);
+document.getElementById("filtroDia").addEventListener("change", aplicarFiltros);
+document.getElementById("umbralCritico").addEventListener("input", aplicarFiltros);
+
+cargarRutasFiltro();
+cargarREGIONALFiltro();
+ejecutarTests();
+aplicarFiltros();
+</script>
+
+</body>
+</html>
